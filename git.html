@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>701 — iOS 26</title>
+    <link href="https://googleapis.com" rel="stylesheet">
+    <style>
+        :root, [data-theme="chrome"] {
+            --bg-wallpaper: radial-gradient(circle at 18% 15%, #55556b 0%, transparent 45%),
+                            radial-gradient(circle at 82% 28%, #2c2c3a 0%, transparent 50%),
+                            radial-gradient(circle at 50% 85%, #6c6c82 0%, transparent 55%),
+                            linear-gradient(165deg, #1d1d26 0%, #09090c 100%);
+            --glass-bg: rgba(255, 255, 255, 0.09);
+            --glass-border: rgba(255, 255, 255, 0.34);
+            --glass-specular: rgba(255, 255, 255, 0.85);
+            --text-main: #ffffff;
+            --text-sec: rgba(255, 255, 255, 0.68);
+        }
+        [data-theme="obsidian"] {
+            --bg-wallpaper: radial-gradient(circle at 25% 20%, #2c2c36 0%, transparent 45%),
+                            radial-gradient(circle at 75% 80%, #16161c 0%, transparent 50%),
+                            linear-gradient(165deg, #0e0e14 0%, #000000 100%);
+            --glass-bg: rgba(255, 255, 255, 0.055);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --glass-specular: rgba(255, 255, 255, 0.55);
+            --text-main: #f5f5f7;
+            --text-sec: rgba(255, 255, 255, 0.55);
+        }
+        [data-theme="ice"] {
+            --bg-wallpaper: radial-gradient(circle at 20% 25%, #4b688f 0%, transparent 48%),
+                            radial-gradient(circle at 80% 75%, #23364f 0%, transparent 52%),
+                            linear-gradient(165deg, #1b2c42 0%, #080e17 100%);
+            --glass-bg: rgba(220, 238, 255, 0.1);
+            --glass-border: rgba(225, 242, 255, 0.38);
+            --glass-specular: rgba(245, 250, 255, 0.9);
+            --text-main: #f5faff;
+            --text-sec: rgba(225, 240, 255, 0.72);
+        }
+        [data-theme="titanium"] {
+            --bg-wallpaper: radial-gradient(circle at 25% 20%, #3b4a42 0%, transparent 48%),
+                            radial-gradient(circle at 75% 80%, #1c2620 0%, transparent 52%),
+                            linear-gradient(165deg, #18211c 0%, #060807 100%);
+            --glass-bg: rgba(225, 245, 232, 0.08);
+            --glass-border: rgba(220, 242, 228, 0.3);
+            --glass-specular: rgba(238, 254, 244, 0.72);
+            --text-main: #f2f7f4;
+            --text-sec: rgba(225, 242, 232, 0.65);
+        }
+                * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+        body {
+            background: #000; color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif;
+            height: 100dvh; display: flex; align-items: center; justify-content: center; overflow: hidden;
+        }
+        .wallpaper-layer {
+            position: fixed; inset: 0; z-index: 0; background: var(--bg-wallpaper);
+            transition: background 0.8s ease, transform 0.55s cubic-bezier(0.32, 0.72, 0, 1), filter 0.55s ease;
+        }
+        body.app-open .wallpaper-layer { transform: scale(1.1); filter: blur(18px) brightness(0.58); }
+        .wallpaper-wave {
+            position: absolute; width: 140%; height: 140%; top: -20%; left: -20%;
+            background: conic-gradient(from 120deg at 50% 50%, rgba(255,255,255,0.06) 0deg, transparent 90deg, rgba(255,255,255,0.08) 180deg, transparent 270deg);
+            filter: blur(60px); animation: slowRotate 28s linear infinite;
+        }
+        @keyframes slowRotate { to { transform: rotate(360deg); } }
+
+        #flashlight-overlay {
+            position: fixed; inset: 0; z-index: 95; pointer-events: none;
+            background: radial-gradient(circle at 50% 0%, rgba(255,255,255,0.48) 0%, rgba(255,255,255,0.14) 65%, transparent 100%);
+            opacity: 0; transition: opacity 0.35s ease;
+        }
+        body.flashlight-on #flashlight-overlay { opacity: 1; }
+
+        #ios-lockscreen {
+            position: fixed; inset: 0; z-index: 100; background: rgba(8, 8, 12, 0.44);
+            backdrop-filter: blur(45px) saturate(180%); -webkit-backdrop-filter: blur(45px) saturate(180%);
+            display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+            padding: 56px 20px 26px; cursor: pointer;
+            transition: transform 0.72s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.6s ease, visibility 0.72s ease;
+        }
+        #ios-lockscreen.unlocked { transform: translateY(-100%); opacity: 0; visibility: hidden; pointer-events: none; }
+        .ls-header { text-align: center; }
+        .ls-date { font-size: 1.02rem; font-weight: 500; color: rgba(255,255,255,0.86); margin-top: 8px; }
+        .ls-time {
+            font-size: 5.4rem; font-weight: 200; line-height: 0.98; letter-spacing: -2.5px; margin-top: 6px;
+            background: linear-gradient(180deg, #ffffff 35%, rgba(255,255,255,0.55) 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .ls-footer { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; max-width: 360px; }
+        .ls-actions { display: flex; justify-content: space-between; width: 100%; padding: 0 20px; }
+        .ls-circle-btn {
+            width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,0.14); backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.3); box-shadow: inset 0 1px 1px rgba(255,255,255,0.5);
+            display: flex; align-items: center; justify-content: center; font-size: 1.2rem; color: #fff;
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.25s ease;
+        }
+        .ls-circle-btn:active { transform: scale(0.86); }
+        body.flashlight-on .ls-circle-btn.flash-btn { background: #fff; color: #000; }
+        .ls-hint { font-size: 0.84rem; font-weight: 500; color: rgba(255,255,255,0.85); animation: floatHint 2s infinite ease-in-out; }
+        @keyframes floatHint { 0%, 100% { transform: translateY(0); opacity: 0.7; } 50% { transform: translateY(-4px); opacity: 1; } }
+
+        .ios-statusbar {
+            position: fixed; top: 0; left: 0; right: 0; height: 48px; padding: 0 22px; z-index: 50;
+            display: flex; align-items: center; justify-content: space-between;
+            font-size: 0.84rem; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums;
+        }
+        .sb-icons { display: flex; align-items: center; gap: 7px; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; }
+
+        .dynamic-island {
+            position: fixed; top: 9px; left: 50%; transform: translateX(-50%); z-index: 65;
+            width: 146px; height: 34px; border-radius: 24px;
+            background: #000000; border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 12px 32px rgba(0,0,0,0.85), inset 0 1px 1px rgba(255,255,255,0.28);
+            overflow: hidden; cursor: pointer;
+            transition: all 0.52s cubic-bezier(0.28, 1.25, 0.4, 1);
+        }
+        .dynamic-island.expanded {
+            width: 344px; height: 120px; border-radius: 34px; cursor: default;
+            border-color: rgba(255, 255, 255, 0.34);
+            box-shadow: 0 24px 54px rgba(0,0,0,0.94), inset 0 1.5px 1px rgba(255,255,255,0.42);
+        }
+        .di-compact { height: 34px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; color: #fff; }
+        .dynamic-island.expanded .di-compact { display: none; }
+        .di-expanded-view { display: none; padding: 14px 18px; flex-direction: column; gap: 10px; }
+        .dynamic-island.expanded .di-expanded-view { display: flex; }
+        .di-track-row { display: flex; align-items: center; justify-content: space-between; }
+        .di-cover {
+            width: 44px; height: 44px; border-radius: 12px;
+            background: linear-gradient(135deg, #424252, #15151c); border: 1px solid rgba(255,255,255,0.28);
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 0.9rem;
+        }
+        .di-controls { display: flex; align-items: center; justify-content: center; gap: 18px; font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; color: #fff; }
+                .ios-homescreen {
+            position: relative; z-index: 10; width: 100%; max-width: 406px;
+            height: 100dvh; max-height: 820px; padding: 54px 18px 12px;
+            display: flex; flex-direction: column; justify-content: space-between;
+            transition: transform 0.56s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.45s ease, filter 0.45s ease;
+        }
+        body.app-open .ios-homescreen {
+            transform: scale(0.86); opacity: 0.12; filter: blur(14px); pointer-events: none;
+        }
+
+        .liquid-widget {
+            position: relative; border-radius: 30px; padding: 15px 17px;
+            background: var(--glass-bg); border: 1px solid var(--glass-border);
+            box-shadow: 0 20px 44px -10px rgba(0,0,0,0.72), inset 0 1.5px 1.5px var(--glass-specular), inset 0 -2px 4px rgba(0,0,0,0.35);
+            overflow: hidden;
+        }
+        .liquid-refraction {
+            position: absolute; inset: -14px; z-index: 0; border-radius: inherit;
+            backdrop-filter: blur(28px) saturate(210%) contrast(110%); -webkit-backdrop-filter: blur(28px) saturate(210%) contrast(110%);
+            filter: url(#liquid-glass-lens); pointer-events: none;
+        }
+        .liquid-sheen {
+            position: absolute; inset: 0; z-index: 1; border-radius: inherit;
+            background: linear-gradient(140deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.03) 40%, transparent 70%, rgba(255,255,255,0.14) 100%);
+            pointer-events: none;
+        }
+        .widget-inner { position: relative; z-index: 2; }
+
+        .ios-spring { opacity: 0; transform: scale(0.86) translateY(22px); transition: opacity 0.6s ease, transform 0.78s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        body.unlocked .ios-spring { opacity: 1; transform: scale(1) translateY(0); }
+        body.unlocked .s-1 { transition-delay: 0.05s; } body.unlocked .s-2 { transition-delay: 0.12s; }
+        body.unlocked .s-3 { transition-delay: 0.19s; } body.unlocked .s-4 { transition-delay: 0.26s; }
+
+        .profile-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .profile-left { display: flex; align-items: center; gap: 12px; text-align: left; }
+        .ascii-circle {
+            width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0;
+            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.22), rgba(10,10,14,0.85));
+            border: 1px solid var(--glass-border); box-shadow: inset 0 1.5px 4px rgba(255,255,255,0.45), 0 8px 20px rgba(0,0,0,0.5);
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .ascii-circle:active { transform: scale(0.88); }
+        .ascii-art { font-family: 'JetBrains Mono', monospace; font-size: 5.7px; line-height: 5.9px; font-weight: 800; color: #fff; white-space: pre; }
+        .msk-widget-time { font-size: 1.6rem; font-weight: 300; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; text-align: right; line-height: 1.1; }
+        .msk-widget-sub { font-size: 0.68rem; color: var(--text-sec); text-align: right; margin-top: 2px; }
+
+        .fact-header { display: flex; align-items: center; justify-content: space-between; font-size: 0.67rem; font-weight: 600; color: var(--text-sec); margin-bottom: 4px; letter-spacing: 0.4px; }
+        .fact-body { font-size: 0.8rem; line-height: 1.36; color: var(--text-main); min-height: 36px; display: flex; align-items: center; text-align: left; transition: opacity 0.35s ease, transform 0.35s ease, filter 0.35s ease; }
+        .fact-body.fade { opacity: 0; transform: translateY(5px); filter: blur(4px); }
+
+        .apps-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 8px; padding: 2px 0; }
+        .app-item { display: flex; flex-direction: column; align-items: center; gap: 5px; text-decoration: none; color: var(--text-main); cursor: pointer; }
+        .squircle {
+            width: 58px; height: 58px; border-radius: 15px;
+            display: flex; align-items: center; justify-content: center; color: #fff;
+            font-size: 1.55rem; line-height: 1;
+            border: 1px solid rgba(255,255,255,0.3);
+            box-shadow: 0 10px 22px rgba(0,0,0,0.45), inset 0 1.5px 1px rgba(255,255,255,0.6);
+            transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.18s ease;
+        }
+        .app-item:hover .squircle { transform: translateY(-3px) scale(1.06); }
+        .app-item:active .squircle { transform: scale(0.84); filter: brightness(0.82); }
+        .app-label { font-size: 0.69rem; font-weight: 500; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.75); white-space: nowrap; }
+
+        .ic-tg { background: linear-gradient(180deg, #37aee2 0%, #1e96c8 100%); }
+        .ic-dc { background: linear-gradient(180deg, #6b78f8 0%, #4b56d2 100%); }
+        .ic-tw { background: linear-gradient(180deg, #a970ff 0%, #772ce8 100%); }
+        .ic-mail { background: linear-gradient(180deg, #2d9cff 0%, #0066ff 100%); }
+        .ic-music { background: linear-gradient(180deg, #fa586a 0%, #fa233b 100%); }
+        .ic-term { background: linear-gradient(180deg, #2b2b33 0%, #111115 100%); }
+        .ic-wall { background: linear-gradient(180deg, #636375 0%, #363642 100%); }
+        .ic-flash { background: linear-gradient(180deg, #484854 0%, #24242b 100%); }
+        .ic-mp3 { background: linear-gradient(180deg, #ff9f0a 0%, #ff6b00 100%); }
+        .ic-notes { background: linear-gradient(180deg, #ffd60a 0%, #e0a800 100%); color: #1c1c1e; }
+
+        .ios-dock {
+            border-radius: 32px; padding: 11px 12px;
+            background: rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(36px) saturate(210%); -webkit-backdrop-filter: blur(36px) saturate(210%);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 20px 45px rgba(0,0,0,0.7), inset 0 1.5px 1.5px var(--glass-specular);
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+        }
+        .dock-item { display: flex; justify-content: center; text-decoration: none; cursor: pointer; }
+        .dock-item .squircle { width: 54px; height: 54px; border-radius: 14px; font-size: 1.5rem; }
+        .dock-item:hover .squircle { transform: translateY(-5px) scale(1.08); }
+        .dock-item:active .squircle { transform: scale(0.84); }
+
+        .home-indicator { width: 134px; height: 5px; border-radius: 99px; margin: 8px auto 0; background: rgba(255,255,255,0.72); cursor: pointer; transition: transform 0.2s; }
+        .home-indicator:active { transform: scaleX(1.18); }
+
+        /* Настоящая физика открытия/закрытия приложения из точки нажатия иконки */
+        .ios-app-window {
+            position: fixed; inset: 0; z-index: 80;
+            display: none; align-items: center; justify-content: center; padding: 54px 16px 20px;
+            opacity: 0;
+            transform-origin: var(--origin-x, 50%) var(--origin-y, 50%);
+            transform: scale(0.15);
+            transition: transform 0.52s cubic-bezier(0.22, 1.16, 0.36, 1), opacity 0.28s ease;
+        }
+        .ios-app-window.is-visible { display: flex; }
+        .ios-app-window.active { opacity: 1; transform: scale(1); }
+        .ios-app-window.closing {
+            opacity: 0; transform: scale(0.15);
+            transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.3s ease;
+        }
+
+        .app-sheet {
+            width: 100%; max-width: 396px; border-radius: 38px; padding: 22px 20px 16px;
+            background: rgba(20, 20, 26, 0.86);
+            backdrop-filter: blur(44px) saturate(200%); -webkit-backdrop-filter: blur(44px) saturate(200%);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 34px 68px rgba(0,0,0,0.88), inset 0 1.5px 1.5px var(--glass-specular);
+            display: flex; flex-direction: column; gap: 14px; text-align: left;
+        }
+        .app-sheet-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 12px; }
+        .app-close-btn { width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center; font-size: 0.85rem; cursor: pointer; }
+        .ios-banner {
+            position: fixed; top: 50px; left: 50%; transform: translateX(-50%) translateY(-20px) scale(0.92);
+            z-index: 110; width: 90%; max-width: 356px; padding: 12px 16px; border-radius: 24px;
+            background: rgba(20, 20, 26, 0.9); backdrop-filter: blur(32px) saturate(180%);
+            border: 1px solid var(--glass-border); box-shadow: 0 18px 40px rgba(0,0,0,0.75), inset 0 1px 1px var(--glass-specular);
+            display: flex; align-items: center; gap: 12px; font-size: 0.82rem; color: #fff;
+            opacity: 0; pointer-events: none; transition: all 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .ios-banner.show { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+    </style>
+</head>
+<body data-theme="chrome">
+    <svg style="position: absolute; width: 0; height: 0; pointer-events: none;" aria-hidden="true">
+        <defs>
+            <filter id="liquid-glass-lens" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+                <feTurbulence type="fractalNoise" baseFrequency="0.013 0.017" numOctaves="2" seed="7" result="noise">
+                    <animate attributeName="baseFrequency" values="0.013 0.017;0.018 0.013;0.013 0.017" dur="12s" repeatCount="indefinite" />
+                </feTurbulence>
+                <feGaussianBlur in="noise" stdDeviation="2.2" result="smoothNoise" />
+                <feDisplacementMap in="SourceGraphic" in2="smoothNoise" scale="22" xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+        </defs>
+    </svg>
+
+    <div id="flashlight-overlay"></div>
+    <audio id="music-player" preload="auto" loop></audio>
+    <input type="file" id="mp3-picker" accept="audio/*" style="display:none" onchange="loadLocalTrack(event)">
+
+    <div id="ios-lockscreen" onclick="unlockPhone()">
+        <div class="ls-header">
+            <div style="font-family:'JetBrains Mono'; font-size:0.85rem; opacity:0.85;">🔒 LOCKED</div>
+            <div class="ls-date" id="ls-date">Вторник, 1 декабря</div>
+            <div class="ls-time" id="ls-time">--:--</div>
+        </div>
+        <div class="ls-footer">
+            <div class="ls-actions">
+                <div class="ls-circle-btn flash-btn" onclick="event.stopPropagation(); toggleFlashlight()" title="Фонарик">🔦</div>
+                <div class="ls-circle-btn" onclick="event.stopPropagation(); cycleWallpaper()" title="Сменить обои">🖼️</div>
+            </div>
+            <div class="ls-hint">Нажмите, чтобы разблокировать</div>
+            <div class="home-indicator"></div>
+        </div>
+    </div>
+
+    <div class="ios-statusbar">
+        <div id="sb-time">--:--</div>
+        <div class="sb-icons">
+            <span>5G</span>
+            <span>📶</span>
+            <span>🔋100%</span>
+        </div>
+    </div>
+
+    <div class="dynamic-island" id="dynamic-island" onclick="toggleIsland(event)">
+        <div class="di-compact">
+            <span style="font-weight:700;">701</span>
+            <span id="di-wave" style="color:rgba(255,255,255,0.85);">▁▃▆█</span>
+        </div>
+        <div class="di-expanded-view" onclick="event.stopPropagation()">
+            <div class="di-track-row">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="di-cover">701</div>
+                    <div style="text-align:left;">
+                        <div id="track-title" style="font-size:0.82rem; font-weight:600;">701 Audio</div>
+                        <div id="track-sub" style="font-size:0.68rem; color:rgba(255,255,255,0.6);">Нажми [MP3] для своего трека</div>
+                    </div>
+                </div>
+                <span onclick="document.getElementById('mp3-picker').click()" style="cursor:pointer; font-family:'JetBrains Mono'; font-size:0.75rem; padding:4px 8px; border-radius:8px; background:rgba(255,255,255,0.14);">[MP3]</span>
+            </div>
+            <div class="di-controls">
+                <span onclick="switchTrack(-1)" style="cursor:pointer;">⏮</span>
+                <span onclick="togglePlayPause()" style="cursor:pointer; font-weight:700;">⏯</span>
+                <span onclick="switchTrack(1)" style="cursor:pointer;">⏭</span>
+                <span onclick="document.getElementById('dynamic-island').classList.remove('expanded')" style="cursor:pointer; opacity:0.6;">▲</span>
+            </div>
+        </div>
+    </div>
+        <div class="wallpaper-layer">
+        <div class="wallpaper-wave"></div>
+    </div>
+
+    <div class="ios-homescreen">
+        <div class="liquid-widget ios-spring s-1">
+            <div class="liquid-refraction"></div>
+            <div class="liquid-sheen"></div>
+            <div class="widget-inner profile-row">
+                <div class="profile-left">
+                    <div class="ascii-circle" onclick="glitchAscii()">
+<pre class="ascii-art" id="ascii-seven"> 77777777777
+ 77777777777
+        7777
+       7777
+      7777
+     7777
+    7777
+   7777</pre>
+                    </div>
+                    <div>
+                        <div style="font-size:1.35rem; font-weight:700; letter-spacing:0.5px;">701</div>
+                        <div style="font-size:0.74rem; color:var(--text-sec); font-family:'JetBrains Mono', monospace;">Rust & Python Dev</div>
+                        <div style="font-size:0.68rem; color:var(--text-sec); margin-top:3px;">● Москва (MSK)</div>
+                    </div>
+                </div>
+                <div>
+                    <div class="msk-widget-time" id="widget-msk-time">--:--</div>
+                    <div class="msk-widget-sub" id="widget-msk-sec">:00 сек</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="liquid-widget ios-spring s-2" onclick="nextFact()" style="cursor:pointer;">
+            <div class="liquid-refraction"></div>
+            <div class="liquid-sheen"></div>
+            <div class="widget-inner">
+                <div class="fact-header">
+                    <span id="fact-badge">А ВЫ ЗНАЛИ? • RU</span>
+                    <span>ДАЛЕЕ ↻</span>
+                </div>
+                <div class="fact-body" id="fact-text">Загрузка факта...</div>
+            </div>
+        </div>
+
+        <div class="apps-grid ios-spring s-3">
+            <div class="app-item" onclick="openApp('app-dev', this)">
+                <div class="squircle ic-term"><span style="font-family:'JetBrains Mono'; font-size:1.15rem; font-weight:800;">&gt;_</span></div>
+                <span class="app-label">О себе</span>
+            </div>
+            <div class="app-item" onclick="openApp('app-contacts', this)">
+                <div class="squircle ic-notes">👤</div>
+                <span class="app-label">Контакты</span>
+            </div>
+            <div class="app-item" onclick="toggleIsland(event)">
+                <div class="squircle ic-music">🎵</div>
+                <span class="app-label">Музыка</span>
+            </div>
+            <div class="app-item" onclick="document.getElementById('mp3-picker').click()">
+                <div class="squircle ic-mp3">🎧</div>
+                <span class="app-label">Свой трек</span>
+            </div>
+            <div class="app-item" onclick="cycleWallpaper()">
+                <div class="squircle ic-wall">🖼️</div>
+                <span class="app-label">Обои</span>
+            </div>
+            <div class="app-item" onclick="toggleFlashlight()">
+                <div class="squircle ic-flash">🔦</div>
+                <span class="app-label">Фонарик</span>
+            </div>
+            <div class="app-item" onclick="glitchAscii()">
+                <div class="squircle ic-term"><span style="font-family:'JetBrains Mono'; font-size:1.25rem; font-weight:800;"></span></div>
+                <span class="app-label">ASCII 7</span>
+            </div>
+            <div class="app-item" onclick="lockPhone()">
+                <div class="squircle ic-wall">🔒</div>
+                <span class="app-label">Блок</span>
+            </div>
+        </div>
+
+        <div class="ios-spring s-4">
+            <div class="ios-dock">
+                <a href="https://t.me" target="_blank" class="dock-item" title="Telegram @fxsiq">
+                    <div class="squircle ic-tg">✈️</div>
+                </a>
+                <div onclick="copyText('tckoo', 'Discord скопирован: tckoo')" class="dock-item" title="Discord: tckoo">
+                    <div class="squircle ic-dc">🎮</div>
+                </div>
+                <a href="https://twitch.tv" target="_blank" class="dock-item" title="Twitch: wawenut">
+                    <div class="squircle ic-tw">📺</div>
+                </a>
+                <div onclick="copyText('701here@atomicmail.io', 'Почта скопирована: 701here@atomicmail.io')" class="dock-item" title="Atomic Mail: 701here@atomicmail.io">
+                    <div class="squircle ic-mail">✉️</div>
+                </div>
+            </div>
+            <div class="home-indicator" onclick="lockPhone()" title="Нажми для блокировки"></div>
+        </div>
+    </div>
+
+    <div class="ios-app-window" id="app-dev" onclick="closeAllApps()">
+        <div class="app-sheet" onclick="event.stopPropagation()">
+            <div class="app-sheet-header">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="squircle ic-term" style="width:34px; height:34px; font-size:0.9rem; border-radius:9px; font-family:'JetBrains Mono'; font-weight:800;">&gt;_</div>
+                    <span style="font-weight:700; font-size:1.05rem;">701 // Developer</span>
+                </div>
+                <div class="app-close-btn" onclick="closeAllApps()">✕</div>
+            </div>
+            <div style="font-family:'JetBrains Mono', monospace; font-size:0.78rem; line-height:1.6; color:var(--text-sec);">
+                <div><span style="color:#fff;">$ user:</span> 701</div>
+                <div><span style="color:#fff;">$ stack:</span> Rust • Python • Async Backend</div>
+                <div><span style="color:#fff;">$ location:</span> Moscow (MSK)</div>
+                <div style="margin-top:8px; color:#fff;">Системная разработка, автоматизация и высоконагруженные сервисы. Без лишнего шума.</div>
+            </div>
+            <div class="home-indicator" onclick="closeAllApps()"></div>
+        </div>
+    </div>
+
+    <div class="ios-app-window" id="app-contacts" onclick="closeAllApps()">
+        <div class="app-sheet" onclick="event.stopPropagation()">
+            <div class="app-sheet-header">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="squircle ic-notes" style="width:34px; height:34px; font-size:1rem; border-radius:9px;">👤</div>
+                    <span style="font-weight:700; font-size:1.05rem;">Контакты 701</span>
+                </div>
+                <div class="app-close-btn" onclick="closeAllApps()">✕</div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:10px; font-size:0.86rem;">
+                <a href="https://t.me" target="_blank" style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; border-radius:16px; background:rgba(255,255,255,0.07); color:#fff; text-decoration:none;">
+                    <span>✈️ Telegram</span>
+                    <span style="color:var(--text-sec); font-family:'JetBrains Mono'; font-size:0.76rem;">@fxsiq</span>
+                </a>
+                <div onclick="copyText('tckoo', 'Discord скопирован: tckoo')" style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; border-radius:16px; background:rgba(255,255,255,0.07); cursor:pointer;">
+                    <span>🎮 Discord</span>
+                    <span style="color:var(--text-sec); font-family:'JetBrains Mono'; font-size:0.76rem;">tckoo</span>
+                </div>
+                <a href="https://twitch.tv" target="_blank" style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; border-radius:16px; background:rgba(255,255,255,0.07); color:#fff; text-decoration:none;">
+                    <span>📺 Twitch</span>
+                    <span style="color:var(--text-sec); font-family:'JetBrains Mono'; font-size:0.76rem;">wawenut</span>
+                </a>
+                <div onclick="copyText('701here@atomicmail.io', 'Почта скопирована: 701here@atomicmail.io')" style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; border-radius:16px; background:rgba(255,255,255,0.07); cursor:pointer;">
+                    <span>✉️ Atomic Mail</span>
+                    <span style="color:var(--text-sec); font-family:'JetBrains Mono'; font-size:0.74rem;">701here@atomicmail.io</span>
+                </div>
+            </div>
+            <div class="home-indicator" onclick="closeAllApps()"></div>
+        </div>
+    </div>
+
+    <div class="ios-banner" id="ios-banner">
+        <div style="width:28px; height:28px; border-radius:8px; background:rgba(255,255,255,0.18); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.75rem;">701</div>
+        <div id="banner-msg">Скопировано в буфер</div>
+    </div>
+        <script>
+        var player = document.getElementById('music-player');
+        var trackTitleEl = document.getElementById('track-title');
+        var trackSubEl = document.getElementById('track-sub');
+
+        var playlist = [
+            { title: "701 Custom Track", sub: "music.mp3 (GitHub)", url: "music.mp3" },
+            { title: "Night Bass Beat", sub: "Electronic / Phonk", url: "track2.mp3" }
+        ];
+        var trackIdx = 0;
+
+        function loadTrack(idx, autoPlay) {
+            trackIdx = (idx + playlist.length) % playlist.length;
+            var item = playlist[trackIdx];
+            player.src = item.url;
+            trackTitleEl.textContent = item.title;
+            trackSubEl.textContent = item.sub;
+            if (autoPlay) {
+                player.play().catch(function() {});
+            }
+        }
+
+        function switchTrack(dir) {
+            loadTrack(trackIdx + dir, true);
+            showBanner('Трек: ' + playlist[trackIdx].title);
+        }
+
+        function togglePlayPause() {
+            if (player.paused) {
+                player.play().catch(function() {
+                    showBanner('Загрузи music.mp3 или выбери файл');
+                });
+            } else {
+                player.pause();
+            }
+        }
+
+        function loadLocalTrack(e) {
+            var fileList = e.target.files;
+            if (!fileList || fileList.length === 0) return;
+            var pickedFile = fileList;
+            player.src = URL.createObjectURL(pickedFile);
+            trackTitleEl.textContent = pickedFile.name.replace(/\.[^/.]+$/, "");
+            trackSubEl.textContent = "Твой MP3 файл";
+            player.play();
+            document.getElementById('dynamic-island').classList.add('expanded');
+            showBanner("Твой MP3 загружен и играет");
+        }
+
+        function toggleIsland(e) {
+            if (e) e.stopPropagation();
+            document.getElementById('dynamic-island').classList.toggle('expanded');
+        }
+                function unlockPhone() {
+            document.getElementById('ios-lockscreen').classList.add('unlocked');
+            document.body.classList.add('unlocked');
+            glitchAscii();
+            if (player.paused) {
+                loadTrack(0, true);
+            }
+        }
+
+        function lockPhone() {
+            closeAllApps();
+            document.getElementById('ios-lockscreen').classList.remove('unlocked');
+            document.body.classList.remove('unlocked');
+        }
+
+        function openApp(id, triggerEl) {
+            var win = document.getElementById(id);
+            if (!win) return;
+            if (triggerEl) {
+                var rect = triggerEl.getBoundingClientRect();
+                var cx = Math.round(rect.left + rect.width / 2);
+                var cy = Math.round(rect.top + rect.height / 2);
+                win.style.setProperty('--origin-x', cx + 'px');
+                win.style.setProperty('--origin-y', cy + 'px');
+            }
+            win.classList.remove('closing');
+            win.classList.add('is-visible');
+            document.body.classList.add('app-open');
+            requestAnimationFrame(function() {
+                requestAnimationFrame(function() {
+                    win.classList.add('active');
+                });
+            });
+        }
+
+        function closeAllApps() {
+            document.body.classList.remove('app-open');
+            var windows = document.querySelectorAll('.ios-app-window.is-visible');
+            for (var i = 0; i < windows.length; i++) {
+                (function(w) {
+                    w.classList.remove('active');
+                    w.classList.add('closing');
+                    setTimeout(function() {
+                        w.classList.remove('is-visible', 'closing');
+                    }, 380);
+                })(windows[i]);
+            }
+        }
+
+        function toggleFlashlight() {
+            var isOn = document.body.classList.toggle('flashlight-on');
+            showBanner(isOn ? 'Фонарик: ВКЛ' : 'Фонарик: ВЫКЛ');
+        }
+
+        function updateMoscowTime() {
+            var now = new Date();
+            var hm = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' }).format(now);
+            var sec = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', second: '2-digit' }).format(now);
+            var dateStr = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', weekday: 'long', day: 'numeric', month: 'long' }).format(now);
+
+            document.getElementById('ls-time').textContent = hm;
+            document.getElementById('ls-date').textContent = dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
+            document.getElementById('sb-time').textContent = hm;
+            document.getElementById('widget-msk-time').textContent = hm;
+            document.getElementById('widget-msk-sec').textContent = ':' + sec + ' MSK';
+        }
+        setInterval(updateMoscowTime, 1000);
+        updateMoscowTime();
+                var factsList = [
+            { lang: "А ВЫ ЗНАЛИ? • RU", text: "Язык Python назван не в честь змеи, а в честь британского комедийного шоу «Летающий цирк Монти Пайтона»." },
+            { lang: "DID YOU KNOW? • EN", text: "Rust has been voted the 'most admired' programming language in the Stack Overflow survey for 9+ years straight." },
+            { lang: "А ВЫ ЗНАЛИ? • RU", text: "Около 70% критических уязвимостей в крупных C/C++ системах связаны с ошибками памяти — Rust устраняет их при компиляции." },
+            { lang: "DID YOU KNOW? • EN", text: "The first computer bug in history was a real moth found trapped inside a Harvard Mark II relay in 1947." },
+            { lang: "А ВЫ ЗНАЛИ? • RU", text: "Компилятор Rust (rustc) написан на самом же языке Rust — этот процесс в разработке называется bootstrapping." },
+            { lang: "DID YOU KNOW? • EN", text: "In Python, typing 'import antigravity' opens a classic XKCD comic strip directly in your web browser." }
+        ];
+        var factIdx = 0;
+        var factBadge = document.getElementById('fact-badge');
+        var factText = document.getElementById('fact-text');
+
+        function renderFact(idx) {
+            factText.classList.add('fade');
+            setTimeout(function() {
+                factBadge.textContent = factsList[idx].lang;
+                factText.textContent = factsList[idx].text;
+                factText.classList.remove('fade');
+            }, 320);
+        }
+        function nextFact() {
+            factIdx = (factIdx + 1) % factsList.length;
+            renderFact(factIdx);
+        }
+        renderFact(0);
+        setInterval(nextFact, 6500);
+
+        var themes = [
+            { id: 'chrome', name: 'Liquid Chrome' },
+            { id: 'obsidian', name: 'Obsidian Dark' },
+            { id: 'ice', name: 'Silver Ice' },
+            { id: 'titanium', name: 'Ghost Titanium' }
+        ];
+        var themeIdx = 0;
+        function cycleWallpaper() {
+            themeIdx = (themeIdx + 1) % themes.length;
+            document.body.setAttribute('data-theme', themes[themeIdx].id);
+            showBanner('Обои iOS: ' + themes[themeIdx].name);
+        }
+
+        var waveEl = document.getElementById('di-wave');
+        var waveFrames = ['▁▃▆█', '▂▆▃▅', '█▄▂▆', '▃█▅▂', '▅▂█▃'];
+        var wIdx = 0;
+        setInterval(function() {
+            waveEl.textContent = player.paused ? '▁▁▁▁' : waveFrames[wIdx];
+            wIdx = (wIdx + 1) % waveFrames.length;
+        }, 220);
+
+        var baseSeven = " 77777777777\n 77777777777\n        7777\n       7777\n      7777\n     7777\n    7777\n   7777";
+        function glitchAscii() {
+            var el = document.getElementById('ascii-seven');
+            var pool = ['1', '0', '#', '$', '7', '*'];
+            var step = 0;
+            var iv = setInterval(function() {
+                el.textContent = baseSeven.replace(/7/g, function() {
+                    return pool[Math.floor(Math.random() * pool.length)];
+                });
+                step++;
+                if (step > 9) {
+                    clearInterval(iv);
+                    el.textContent = baseSeven;
+                }
+            }, 42);
+        }
+
+        function showBanner(msg) {
+            var banner = document.getElementById('ios-banner');
+            document.getElementById('banner-msg').textContent = msg;
+            banner.classList.add('show');
+            setTimeout(function() {
+                banner.classList.remove('show');
+            }, 2200);
+        }
+
+        function copyText(text, msg) {
+            navigator.clipboard.writeText(text);
+            showBanner(msg);
+        }
+    </script>
+</body>
+</html>
